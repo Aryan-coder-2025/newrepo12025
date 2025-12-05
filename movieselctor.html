@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CineMist | Ultimate Movie Decider</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Montserrat:wght@300;400;600;800&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        display: ['Bebas Neue', 'sans-serif'],
+                        sans: ['Montserrat', 'sans-serif'],
+                    },
+                    colors: {
+                        dark: "#0a0a0a",
+                        darker: "#050505",
+                        glass: "rgba(20, 20, 20, 0.8)",
+                        accent: "var(--accent-color)",
+                        accentGlow: "var(--accent-glow)",
+                    },
+                    animation: {
+                        'spin-slow': 'spin 8s linear infinite',
+                        'pulse-fast': 'pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        :root {
+            --accent-color: #ff0055;
+            --accent-glow: rgba(255, 0, 85, 0.6);
+        }
+
+        body {
+            background-color: #050505;
+            color: white;
+            overflow-x: hidden;
+        }
+
+        /* Cinematic Background */
+        .bg-cinema {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: -1;
+            background: radial-gradient(circle at center, #1a1a1a 0%, #000000 100%);
+        }
+
+        .light-beam {
+            position: absolute;
+            top: -50%;
+            left: 50%;
+            width: 200px;
+            height: 200vh;
+            background: linear-gradient(to bottom, rgba(255,255,255,0.03), transparent);
+            transform: rotate(25deg);
+            pointer-events: none;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #0a0a0a; }
+        ::-webkit-scrollbar-thumb { background: #333; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--accent-color); }
+
+        /* Utilities */
+        .text-accent { color: var(--accent-color); }
+        .bg-accent { background-color: var(--accent-color); }
+        .border-accent { border-color: var(--accent-color); }
+        .shadow-accent { box-shadow: 0 0 20px var(--accent-glow); }
+
+        /* Card Hover Effects */
+        .movie-card {
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            transform-style: preserve-3d;
+        }
+        .movie-card:hover {
+            transform: translateY(-10px) scale(1.02);
+            box-shadow: 0 10px 30px -10px var(--accent-glow);
+            z-index: 10;
+        }
+        .movie-card::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(to top, black 0%, transparent 100%);
+            opacity: 0.8;
+        }
+
+        /* Modal Animation */
+        .modal-enter { animation: modalIn 0.4s ease forwards; }
+        @keyframes modalIn {
+            from { opacity: 0; transform: scale(0.9) translateY(20px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+
+        /* Loader for Decider */
+        .decider-shuffle {
+            animation: shuffle 0.5s infinite;
+        }
+        @keyframes shuffle {
+            0% { transform: translateX(0); }
+            25% { transform: translateX(-5px) rotate(-2deg); }
+            75% { transform: translateX(5px) rotate(2deg); }
+            100% { transform: translateX(0); }
+        }
+
+        /* Custom Range Slider */
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: var(--accent-color);
+            cursor: pointer;
+            margin-top: -6px;
+            box-shadow: 0 0 10px var(--accent-glow);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: rgba(255,255,255,0.2);
+            border-radius: 2px;
+        }
+    </style>
+</head>
+<body class="antialiased min-h-screen flex flex-col">
+
+    <div class="bg-cinema">
+        <div class="light-beam"></div>
+    </div>
+
+    <!-- Header / Nav -->
+    <nav class="fixed top-0 w-full z-50 bg-black/80 backdrop-blur-md border-b border-white/5">
+        <div class="container mx-auto px-6 h-20 flex items-center justify-between">
+            <div class="flex items-center gap-2 cursor-pointer" onclick="window.scrollTo(0,0)">
+                <i class="fa-solid fa-film text-3xl text-accent animate-pulse-fast"></i>
+                <span class="font-display text-3xl tracking-wider mt-1">CINE<span class="text-accent">MIST</span></span>
+            </div>
+
+            <div class="flex items-center gap-6">
+                <!-- Search Bar with Suggestions -->
+                <div class="relative hidden md:block group">
+                    <input type="text" id="searchInput" placeholder="Find a movie..." 
+                        class="bg-white/5 border border-white/10 rounded-full px-6 py-2 w-64 focus:w-80 transition-all duration-300 outline-none focus:border-accent text-sm text-white group-hover:bg-white/10"
+                        onkeyup="handleSearch(this.value)">
+                    <i class="fa-solid fa-search absolute right-4 top-1/2 -translate-y-1/2 text-gray-400"></i>
+                    
+                    <!-- Suggestions Box -->
+                    <div id="searchSuggestions" class="absolute top-full mt-2 left-0 w-full bg-neutral-900 border border-white/10 rounded-xl shadow-2xl hidden overflow-hidden">
+                        <!-- Populated via JS -->
+                    </div>
+                </div>
+
+                <!-- Theme Switcher -->
+                <div class="flex items-center gap-3 bg-white/5 px-4 py-2 rounded-full border border-white/10">
+                    <div class="w-4 h-4 rounded-full bg-[#ff0055] cursor-pointer hover:scale-125 transition-transform" onclick="setTheme('#ff0055')"></div>
+                    <div class="w-4 h-4 rounded-full bg-[#00f2ff] cursor-pointer hover:scale-125 transition-transform" onclick="setTheme('#00f2ff')"></div>
+                    <div class="w-4 h-4 rounded-full bg-[#39ff14] cursor-pointer hover:scale-125 transition-transform" onclick="setTheme('#39ff14')"></div>
+                    <div class="w-4 h-4 rounded-full bg-[#ffbf00] cursor-pointer hover:scale-125 transition-transform" onclick="setTheme('#ffbf00')"></div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="flex-1 container mx-auto px-4 pt-28 pb-20">
+        
+        <!-- Hero / Decider Section -->
+        <div class="flex flex-col items-center justify-center mb-16 text-center relative">
+            <h1 class="font-display text-6xl md:text-8xl mb-4 leading-none">
+                WHAT SHOULD I <br><span class="text-transparent bg-clip-text bg-gradient-to-r from-white to-gray-500">WATCH TONIGHT?</span>
+            </h1>
+            <p class="text-gray-400 mb-8 max-w-xl text-lg">Don't scroll for hours. Filter by mood and let the engine decide your fate.</p>
+            
+            <!-- Genre Filters -->
+            <div class="flex flex-wrap justify-center gap-3 mb-8" id="genreContainer">
+                <!-- Generated by JS -->
+            </div>
+
+            <!-- The Big Button -->
+            <button onclick="activateDecider()" class="group relative px-12 py-5 bg-accent text-black font-bold text-xl rounded-full shadow-accent hover:shadow-[0_0_40px_var(--accent-glow)] transition-all duration-300 overflow-hidden">
+                <span class="relative z-10 flex items-center gap-3">
+                    <i class="fa-solid fa-shuffle text-2xl group-hover:rotate-180 transition-transform duration-500"></i> 
+                    DECIDE FOR ME
+                </span>
+                <div class="absolute inset-0 bg-white/20 translate-y-full group-hover:translate-y-0 transition-transform duration-300"></div>
+            </button>
+        </div>
+
+        <!-- Results Grid -->
+        <div class="flex justify-between items-end mb-6 border-b border-white/10 pb-4">
+            <h2 class="text-2xl font-semibold tracking-wide flex items-center gap-2">
+                <i class="fa-solid fa-fire text-accent"></i> Trending Now
+            </h2>
+            <span class="text-sm text-gray-500" id="countLabel">Showing all movies</span>
+        </div>
+
+        <div id="movieGrid" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6">
+            <!-- Movies injected here -->
+        </div>
+
+    </main>
+
+    <!-- Movie Details Modal -->
+    <div id="movieModal" class="fixed inset-0 z-[100] hidden">
+        <div class="absolute inset-0 bg-black/90 backdrop-blur-md" onclick="closeModal()"></div>
+        
+        <div class="absolute inset-0 flex items-center justify-center p-4 md:p-8">
+            <div class="bg-[#111] w-full max-w-5xl max-h-[90vh] overflow-y-auto rounded-2xl border border-white/10 shadow-2xl modal-enter flex flex-col md:flex-row relative">
+                
+                <!-- Close Button -->
+                <button onclick="closeModal()" class="absolute top-4 right-4 z-20 w-10 h-10 bg-black/50 rounded-full text-white hover:bg-accent hover:text-black transition-colors flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+
+                <!-- Left: Visuals -->
+                <div class="w-full md:w-2/3 bg-black relative">
+                    <!-- Trailer Container -->
+                    <div class="aspect-video w-full bg-black flex items-center justify-center group relative">
+                        <iframe id="modalTrailer" class="w-full h-full object-cover" src="" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+                    </div>
+                    
+                    <!-- Additional Metadata Row -->
+                    <div class="p-6 flex gap-6 border-b border-white/5 bg-[#151515]">
+                        <div class="text-center">
+                            <div class="text-2xl font-bold text-yellow-400"><i class="fa-solid fa-star"></i> <span id="modalRating">8.8</span></div>
+                            <div class="text-xs text-gray-500">IMDb Rating</div>
+                        </div>
+                        <div class="text-center border-l border-white/10 pl-6">
+                            <div class="text-2xl font-bold text-white" id="modalYear">2023</div>
+                            <div class="text-xs text-gray-500">Release Year</div>
+                        </div>
+                        <div class="text-center border-l border-white/10 pl-6">
+                            <div class="text-2xl font-bold text-white" id="modalDuration">2h 15m</div>
+                            <div class="text-xs text-gray-500">Runtime</div>
+                        </div>
+                    </div>
+
+                    <!-- Real Reviews Section -->
+                    <div class="p-6">
+                        <h3 class="text-lg font-bold mb-4">Real User Reviews</h3>
+                        <div class="space-y-4" id="modalReviews">
+                            <!-- Reviews injected -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right: Details -->
+                <div class="w-full md:w-1/3 p-8 bg-[#0a0a0a] border-l border-white/5">
+                    <div class="mb-2" id="modalGenres"></div>
+                    <h2 class="font-display text-4xl md:text-5xl mb-4 leading-none" id="modalTitle">Movie Title</h2>
+                    <p class="text-gray-300 leading-relaxed mb-8 text-sm" id="modalOverview">Description goes here...</p>
+
+                    <!-- Where to Watch -->
+                    <div class="mb-8">
+                        <h3 class="text-xs uppercase font-bold text-gray-500 tracking-widest mb-3">Where to Watch</h3>
+                        <div class="flex flex-wrap gap-3" id="modalProviders">
+                            <!-- Providers injected -->
+                        </div>
+                    </div>
+
+                    <!-- Cast (Simplified) -->
+                    <div>
+                        <h3 class="text-xs uppercase font-bold text-gray-500 tracking-widest mb-3">Top Cast</h3>
+                        <div class="flex flex-wrap gap-2" id="modalCast">
+                            <!-- Cast injected -->
+                        </div>
+                    </div>
+                    
+                    <button class="w-full mt-8 bg-white/10 hover:bg-accent hover:text-black text-white py-3 rounded font-bold transition-all">
+                        <i class="fa-solid fa-share-nodes mr-2"></i> Share Recommendation
+                    </button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- Decider Overlay Animation -->
+    <div id="deciderOverlay" class="fixed inset-0 z-[90] bg-black flex flex-col items-center justify-center hidden">
+        <div class="font-display text-9xl text-accent decider-shuffle" id="deciderText">?</div>
+        <p class="text-gray-400 mt-8 text-xl animate-pulse">Analyzing your taste...</p>
+        <div class="mt-8 flex gap-4 overflow-hidden w-full opacity-30 blur-sm">
+            <div class="flex gap-4 animate-[scroll_2s_linear_infinite]">
+                <!-- Just visual noise -->
+                <div class="w-32 h-48 bg-gray-800 rounded"></div>
+                <div class="w-32 h-48 bg-gray-700 rounded"></div>
+                <div class="w-32 h-48 bg-gray-800 rounded"></div>
+                <div class="w-32 h-48 bg-gray-700 rounded"></div>
+                <div class="w-32 h-48 bg-gray-800 rounded"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- DATA: The Movie Database (Simulated) ---
+        // In a real app, fetch from https://api.themoviedb.org/3/
+        const moviesData = [
+            {
+                id: 1,
+                title: "Inception",
+                genre: ["Sci-Fi", "Action", "Thriller"],
+                year: 2010,
+                duration: "2h 28m",
+                rating: 8.8,
+                poster: "https://image.tmdb.org/t/p/w500/9gk7admal4BnWatRx91jZ4nMdTf.jpg",
+                trailer: "YoHD9XEInc0", // YouTube ID
+                overview: "A thief who steals corporate secrets through the use of dream-sharing technology is given the inverse task of planting an idea into the mind of a C.E.O.",
+                providers: [{name: "Netflix", color: "#E50914"}, {name: "HBO Max", color: "#5d26c9"}],
+                reviews: [
+                    {user: "CinemaBuff99", text: "Mind-bending visuals and a score that rattles your bones. A masterpiece.", avatar: "https://api.dicebear.com/9.x/avataaars/svg?seed=Buff"},
+                    {user: "SarahJ", text: "I had to watch it three times to understand it, but it was worth it.", avatar: "https://api.dicebear.com/9.x/avataaars/svg?seed=Sarah"}
+                ]
+            },
+            {
+                id: 2,
+                title: "The Grand Budapest Hotel",
+                genre: ["Comedy", "Drama"],
+                year: 2014,
+                duration: "1h 39m",
+                rating: 8.1,
+                poster: "https://image.tmdb.org/t/p/w500/eWdyYQreja6JGCzqHWXpWHDrrPo.jpg",
+                trailer: "1Fg5iWmQjor",
+                overview: "A writer encounters the owner of an aging high-class hotel, who tells him of his early years serving as a lobby boy in the hotel's glorious years under an exceptional concierge.",
+                providers: [{name: "Disney+", color: "#113CCF"}, {name: "Prime Video", color: "#00A8E1"}],
+                reviews: [
+                    {user: "ArtHouseFan", text: "Visually stunning. Every frame is a painting.", avatar: "https://api.dicebear.com/9.x/avataaars/svg?seed=Art"}
+                ]
+            },
+            {
+                id: 3,
+                title: "Everything Everywhere All At Once",
+                genre: ["Sci-Fi", "Adventure", "Comedy"],
+                year: 2022,
+                duration: "2h 19m",
+                rating: 8.9,
+                poster: "https://image.tmdb.org/t/p/w500/rKvCys0f9XgV28j9Wdr62J0wJ4D.jpg",
+                trailer: "wxN1T1uxQ2g",
+                overview: "An aging Chinese immigrant is swept up in an insane adventure, where she alone can save the world by exploring other universes connecting with the lives she could have led.",
+                providers: [{name: "Hulu", color: "#1CE783"}, {name: "Showtime", color: "#FA0029"}],
+                reviews: [
+                    {user: "ExistentialDread", text: "I cried, I laughed, I questioned reality. The bagel is everything.", avatar: "https://api.dicebear.com/9.x/avataaars/svg?seed=Dread"}
+                ]
+            },
+            {
+                id: 4,
+                title: "The Dark Knight",
+                genre: ["Action", "Crime", "Drama"],
+                year: 2008,
+                duration: "2h 32m",
+                rating: 9.0,
+                poster: "https://image.tmdb.org/t/p/w500/qJ2tW6WMUDux911r6m7haRef0WH.jpg",
+                trailer: "EXeTwQWrcwY",
+                overview: "When the menace known as the Joker wreaks havoc and chaos on the people of Gotham, Batman must accept one of the greatest psychological and physical tests of his ability to fight injustice.",
+                providers: [{name: "HBO Max", color: "#5d26c9"}],
+                reviews: [
+                    {user: "BatFan", text: "Heath Ledger is the greatest villain of all time. Period.", avatar: "https://api.dicebear.com/9.x/avataaars/svg?seed=Bat"}
+                ]
+            },
+            {
+                id: 5,
+                title: "Spirited Away",
+                genre: ["Animation", "Fantasy"],
+                year: 2001,
+                duration: "2h 5m",
+                rating: 8.6,
+                poster: "https://image.tmdb.org/t/p/w500/39wmItIWsg5sZMyRUKGud83wTld.jpg",
+                trailer: "ByXuk9QqQkk",
+                overview: "A young girl, Chihiro, becomes trapped in a strange new world of spirits. When her parents undergo a mysterious transformation, she must call upon the courage she never knew she had to free her family.",
+                providers: [{name: "HBO Max", color: "#5d26c9"}],
+                reviews: [
+                    {user: "GhibliLover", text: "Pure magic. It transports you to another world.", avatar: "https://api.dicebear.com/9.x/avataaars/svg?seed=Ghibli"}
+                ]
+            },
+            {
+                id: 6,
+                title: "Interstellar",
+                genre: ["Sci-Fi", "Drama", "Adventure"],
+                year: 2014,
+                duration: "2h 49m",
+                rating: 8.7,
+                poster: "https://image.tmdb.org/t/p/w500/gEU2QniL6C8z1dY4uvULBailey.jpg",
+                trailer: "zSWdZVtXT7E",
+                overview: "The adventures of a group of explorers who make use of a newly discovered wormhole to surpass the limitations on human space travel and conquer the vast distances involved in an interstellar voyage.",
+                providers: [{name: "Paramount+", color: "#0066FF"}, {name: "Prime Video", color: "#00A8E1"}],
+                reviews: [
+                    {user: "SpaceCadet", text: "The docking scene is the most intense thing I've ever watched.", avatar: "https://api.dicebear.com/9.x/avataaars/svg?seed=Space"}
+                ]
+            },
+            {
+                id: 7,
+                title: "Parasite",
+                genre: ["Thriller", "Drama", "Comedy"],
+                year: 2019,
+                duration: "2h 12m",
+                rating: 8.5,
+                poster: "https://image.tmdb.org/t/p/w500/7IiTTgloJzvGI1TAYymC8333mnk.jpg",
+                trailer: "5xH0HfJHsaY",
+                overview: "Greed and class discrimination threaten the newly formed symbiotic relationship between the wealthy Park family and the destitute Kim clan.",
+                providers: [{name: "Hulu", color: "#1CE783"}],
+                reviews: [
+                    {user: "Cinephile101", text: "A masterclass in tension. The basement scene...", avatar: "https://api.dicebear.com/9.x/avataaars/svg?seed=Cine"}
+                ]
+            },
+            {
+                id: 8,
+                title: "Spider-Man: Into the Spider-Verse",
+                genre: ["Animation", "Action", "Adventure"],
+                year: 2018,
+                duration: "1h 57m",
+                rating: 8.4,
+                poster: "https://image.tmdb.org/t/p/w500/xnopI5Xtky18MPhK40cZAGAOveV.jpg",
+                trailer: "g4Hbz2jLxvQ",
+                overview: "Teen Miles Morales becomes the Spider-Man of his universe, and must join with five spider-powered individuals from other dimensions to stop a threat for all realities.",
+                providers: [{name: "Netflix", color: "#E50914"}],
+                reviews: [
+                    {user: "ComicBookGuy", text: "This changed how animation looks forever.", avatar: "https://api.dicebear.com/9.x/avataaars/svg?seed=Comic"}
+                ]
+            },
+            {
+                id: 9,
+                title: "The Silence of the Lambs",
+                genre: ["Thriller", "Crime", "Horror"],
+                year: 1991,
+                duration: "1h 58m",
+                rating: 8.6,
+                poster: "https://image.tmdb.org/t/p/w500/uS9m8OBk1A8eM9I042bx8XXpqAq.jpg",
+                trailer: "W6Mm8Sbe__o",
+                overview: "Clarice Starling, a young F.B.I. cadet, must receive the help of an incarcerated and manipulative cannibal killer to help catch another serial killer, a madman who skins his victims.",
+                providers: [{name: "Prime Video", color: "#00A8E1"}],
+                reviews: [
+                    {user: "ScaredStiff", text: "Anthony Hopkins does so much with so little screen time.", avatar: "https://api.dicebear.com/9.x/avataaars/svg?seed=Scared"}
+                ]
+            },
+            {
+                id: 10,
+                title: "La La Land",
+                genre: ["Romance", "Musical", "Drama"],
+                year: 2016,
+                duration: "2h 8m",
+                rating: 7.9,
+                poster: "https://image.tmdb.org/t/p/w500/uDO8zWDhfWz76PNnV50tJYG5mg9.jpg",
+                trailer: "0pdqf4P9MB8",
+                overview: "Mia, an aspiring actress, serves lattes to movie stars in between auditions and Sebastian, a jazz musician, scrapes by playing cocktail party gigs in dingy bars.",
+                providers: [{name: "Netflix", color: "#E50914"}],
+                reviews: [
+                    {user: "Dreamer", text: "The ending broke my heart but it was perfect.", avatar: "https://api.dicebear.com/9.x/avataaars/svg?seed=Dream"}
+                ]
+            }
+        ];
+
+        // All Genres extracted from data
+        const allGenres = [...new Set(moviesData.flatMap(m => m.genre))];
+        let activeGenre = 'All';
+
+        // --- INITIALIZATION ---
+        document.addEventListener('DOMContentLoaded', () => {
+            renderGenres();
+            renderMovies(moviesData);
+        });
+
+        // --- RENDERING ---
+        function renderGenres() {
+            const container = document.getElementById('genreContainer');
+            let html = `<button onclick="filterMovies('All')" class="genre-btn px-6 py-2 rounded-full border border-white/10 bg-accent text-black font-bold hover:scale-105 transition-transform">All</button>`;
+            
+            allGenres.forEach(g => {
+                html += `<button onclick="filterMovies('${g}')" class="genre-btn px-6 py-2 rounded-full border border-white/10 bg-white/5 text-gray-300 hover:bg-white/20 hover:scale-105 transition-transform">${g}</button>`;
+            });
+            container.innerHTML = html;
+        }
+
+        function renderMovies(list) {
+            const grid = document.getElementById('movieGrid');
+            const label = document.getElementById('countLabel');
+            
+            grid.innerHTML = '';
+            label.innerText = `Showing ${list.length} movies`;
+
+            if(list.length === 0) {
+                grid.innerHTML = `<div class="col-span-full text-center text-gray-500 py-20">No movies found. Try a different search.</div>`;
+                return;
+            }
+
+            list.forEach((movie, index) => {
+                const card = document.createElement('div');
+                card.className = 'movie-card relative rounded-xl overflow-hidden aspect-[2/3] cursor-pointer bg-neutral-900 group';
+                card.onclick = () => openModal(movie);
+                card.style.animationDelay = `${index * 50}ms`;
+                card.classList.add('animate-enter'); // Reuse animation from CSS if defined or add custom
+
+                card.innerHTML = `
+                    <img src="${movie.poster}" alt="${movie.title}" class="w-full h-full object-cover">
+                    
+                    <div class="absolute top-2 right-2 bg-black/70 backdrop-blur-sm px-2 py-1 rounded text-xs font-bold text-yellow-400 z-20">
+                        <i class="fa-solid fa-star"></i> ${movie.rating}
+                    </div>
+
+                    <div class="absolute inset-0 flex flex-col justify-end p-4 opacity-0 group-hover:opacity-100 transition-opacity z-20">
+                        <h3 class="font-display text-2xl leading-none mb-1">${movie.title}</h3>
+                        <div class="text-xs text-accent font-bold mb-2">${movie.year} • ${movie.genre[0]}</div>
+                        <p class="text-xs text-gray-300 line-clamp-2">${movie.overview}</p>
+                        <div class="mt-3 flex gap-2">
+                            ${movie.providers.map(p => `<span class="w-2 h-2 rounded-full" style="background-color: ${p.color}" title="${p.name}"></span>`).join('')}
+                        </div>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        // --- FILTERING & SEARCH ---
+        function filterMovies(genre) {
+            activeGenre = genre;
+            
+            // Update Buttons
+            document.querySelectorAll('.genre-btn').forEach(btn => {
+                if(btn.innerText === genre) {
+                    btn.classList.remove('bg-white/5', 'text-gray-300');
+                    btn.classList.add('bg-accent', 'text-black', 'font-bold');
+                } else {
+                    btn.classList.add('bg-white/5', 'text-gray-300');
+                    btn.classList.remove('bg-accent', 'text-black', 'font-bold');
+                }
+            });
+
+            if (genre === 'All') {
+                renderMovies(moviesData);
+            } else {
+                const filtered = moviesData.filter(m => m.genre.includes(genre));
+                renderMovies(filtered);
+            }
+        }
+
+        function handleSearch(query) {
+            const suggestions = document.getElementById('searchSuggestions');
+            
+            if (!query) {
+                suggestions.classList.add('hidden');
+                renderMovies(moviesData);
+                return;
+            }
+
+            const lowerQ = query.toLowerCase();
+            const matches = moviesData.filter(m => m.title.toLowerCase().includes(lowerQ));
+            
+            // Update Suggestions UI
+            if (matches.length > 0) {
+                suggestions.classList.remove('hidden');
+                suggestions.innerHTML = matches.slice(0, 5).map(m => `
+                    <div onclick="selectSuggestion('${m.title}')" class="flex items-center gap-3 p-3 hover:bg-accent hover:text-black cursor-pointer transition-colors border-b border-white/5 last:border-0">
+                        <img src="${m.poster}" class="w-8 h-12 object-cover rounded">
+                        <div class="text-sm font-bold">${m.title}</div>
+                    </div>
+                `).join('');
+            } else {
+                suggestions.classList.add('hidden');
+            }
+
+            renderMovies(matches);
+        }
+
+        function selectSuggestion(title) {
+            document.getElementById('searchInput').value = title;
+            handleSearch(title);
+            document.getElementById('searchSuggestions').classList.add('hidden');
+        }
+
+        // --- DECIDER ENGINE ---
+        function activateDecider() {
+            const overlay = document.getElementById('deciderOverlay');
+            const text = document.getElementById('deciderText');
+            
+            // Filter based on current active genre
+            let pool = activeGenre === 'All' ? moviesData : moviesData.filter(m => m.genre.includes(activeGenre));
+            
+            if(pool.length === 0) {
+                alert("No movies to choose from in this category!");
+                return;
+            }
+
+            overlay.classList.remove('hidden');
+            
+            // Animation Sequence
+            let steps = 0;
+            const maxSteps = 20;
+            const interval = setInterval(() => {
+                const randomMovie = pool[Math.floor(Math.random() * pool.length)];
+                text.innerText = randomMovie.title;
+                steps++;
+                
+                if (steps >= maxSteps) {
+                    clearInterval(interval);
+                    setTimeout(() => {
+                        overlay.classList.add('hidden');
+                        openModal(randomMovie);
+                    }, 500);
+                }
+            }, 100);
+        }
+
+        // --- MODAL LOGIC ---
+        function openModal(movie) {
+            const modal = document.getElementById('movieModal');
+            
+            // Populate Data
+            document.getElementById('modalTitle').innerText = movie.title;
+            document.getElementById('modalOverview').innerText = movie.overview;
+            document.getElementById('modalRating').innerText = movie.rating;
+            document.getElementById('modalYear').innerText = movie.year;
+            document.getElementById('modalDuration').innerText = movie.duration;
+            
+            // YouTube Embed (Autoplay off by default)
+            document.getElementById('modalTrailer').src = `https://www.youtube.com/embed/${movie.trailer}?rel=0&autoplay=1`;
+            
+            // Genres Pills
+            document.getElementById('modalGenres').innerHTML = movie.genre.map(g => 
+                `<span class="text-accent text-xs font-bold uppercase tracking-widest mr-3 border border-accent/30 px-2 py-1 rounded">${g}</span>`
+            ).join('');
+
+            // Providers
+            document.getElementById('modalProviders').innerHTML = movie.providers.map(p => `
+                <div class="flex items-center gap-2 bg-[#222] px-3 py-2 rounded border border-white/10">
+                    <div class="w-3 h-3 rounded-full" style="background-color: ${p.color}"></div>
+                    <span class="text-sm font-bold">${p.name}</span>
+                </div>
+            `).join('');
+
+            // Reviews
+            document.getElementById('modalReviews').innerHTML = movie.reviews.map(r => `
+                <div class="bg-white/5 p-4 rounded-lg border border-white/5">
+                    <div class="flex items-center gap-3 mb-2">
+                        <img src="${r.avatar}" class="w-8 h-8 rounded-full bg-gray-700">
+                        <span class="font-bold text-sm text-gray-300">${r.user}</span>
+                        <div class="flex text-yellow-500 text-xs">
+                            <i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i>
+                        </div>
+                    </div>
+                    <p class="text-gray-400 text-sm italic">"${r.text}"</p>
+                </div>
+            `).join('');
+
+            modal.classList.remove('hidden');
+        }
+
+        function closeModal() {
+            const modal = document.getElementById('movieModal');
+            modal.classList.add('hidden');
+            // Stop video
+            document.getElementById('modalTrailer').src = "";
+        }
+
+        // --- THEME LOGIC ---
+        function setTheme(color) {
+            const r = parseInt(color.substr(1,2), 16);
+            const g = parseInt(color.substr(3,2), 16);
+            const b = parseInt(color.substr(5,2), 16);
+            
+            document.documentElement.style.setProperty('--accent-color', color);
+            document.documentElement.style.setProperty('--accent-glow', `rgba(${r}, ${g}, ${b}, 0.6)`);
+        }
+
+    </script>
+</body>
+</html>
